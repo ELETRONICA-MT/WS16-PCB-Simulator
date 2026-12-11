@@ -8,7 +8,7 @@ export class MMIO {
  for(const base of [0x40013000,0x40003800])for(const off of [0,4,8,12,16,20,24,28,32])add(base+off,off===8?2:0);
  for(const base of [0x40005400,0x40005800])for(const off of [0,4,8,12,16,20,24,28,32,36,40])add(base+off);
  // SYSCFG external interrupt routing and EXTI registers
- for(const off of [0,4,8,12,16,20,24,32])add(0x40010800+off);
+ for(const off of [0,4,8,12,16,20,24,32,44])add(0x40010800+off);
  for(const off of [0,4,8,12,16,20])add(0x40010400+off);
  for(const base of [0x50000000,0x50000400,0x50000800,0x50001c00])for(const off of [0,4,8,12,16,20,24,28,32,36,40])add(base+off,off===0?0xffffffff:0);
  }
