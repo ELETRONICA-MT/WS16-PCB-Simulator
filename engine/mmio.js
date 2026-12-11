@@ -6,7 +6,7 @@ export class MMIO {
  for(const a of [0xe000e100,0xe000e180,0xe000e200,0xe000e280,...Array.from({length:8},(_,i)=>0xe000e400+4*i)])add(a);
  for(const off of [0,4,8,12,16,20,24,32,36,40,44,52,56,60,64])add(0x40000000+off,off===44?0xffffffff:0);
  for(const base of [0x40013000,0x40003800])for(const off of [0,4,8,12,16,20,24,28,32])add(base+off,off===8?2:0);
- for(const base of [0x40005400,0x40005800]){for(const off of [0,4,8,12,16,20,24,28,32,36,40])add(base+off,off===24?1:0);this.i2c.set(base,{left:0,read:false,auto:false,reload:false,active:false});}
+ for(const base of [0x40005400,0x40005800]){for(const off of [0,4,8,12,16,20,24,28,32,36,40])add(base+off,off===24?1:0);this.i2c.set(base,{left:0,read:false,auto:false,reload:false,active:false,preloaded:false});}
  // STM32L0: SYSCFG at 0x40010000; TIM21 and TIM22 on APB2.
  for(const off of [0,4,8,12,16,20,24,28])add(0x40010000+off);
  for(const base of [0x40010800,0x40011400])for(const off of [0,4,8,12,16,20,24,32,36,40,44,52,56,80])add(base+off,off===44?0xffff:0);
@@ -36,11 +36,11 @@ export class MMIO {
  const result=(v>>>shift)&mask;this.count++;this.trace.push((write?'W':'R')+w+' 0x'+a.toString(16).padStart(8,'0')+' = 0x'+((write?value:result)>>>0).toString(16));if(this.trace.length>24)this.trace.shift();return result>>>0;}
  i2cAccess(b,o,w,shift,write,value,mask){const s=this.i2c.get(b),r=this.reg,a=b+o;let v=r.get(a),isr=r.get(b+24);const finish=()=>{isr&=~6;if(s.reload)isr|=128;else if(s.auto){isr=(isr&~32768)|32;s.active=false;}else isr|=64;};
  if(write){v=((v&~(mask<<shift))|((value&mask)<<shift))>>>0;
- if(o===0&&!(v&1)){s.active=false;isr=1;}
- if(o===4){if(v&0x4000){s.active=false;isr=(isr&~(32768|198))|32;}else if((v&0x2000)||(s.active&&(isr&128))){s.left=(v>>>16)&255;s.read=!!(v&1024);s.auto=!!(v&0x2000000);s.reload=!!(v&0x1000000);s.active=true;isr=(isr&~(0xf6))|32768;const addr=(v&254)>>>1;if((v&0x2000)&&(!(r.get(b)&1)||![0x1d,0x53,0x50,0x68].includes(addr))){isr|=16;s.left=0;if(s.auto){isr=(isr&~32768)|32;s.active=false;}}else if(s.left)isr|=s.read?4:2;else finish();}v&=~0x6000;}
+ if(o===0&&!(v&1)){s.active=false;s.preloaded=false;isr=1;}
+ if(o===4){if(v&0x4000){s.active=false;isr=(isr&~(32768|198))|32;}else if((v&0x2000)||(s.active&&(isr&128))){s.left=(v>>>16)&255;s.read=!!(v&1024);s.auto=!!(v&0x2000000);s.reload=!!(v&0x1000000);s.active=true;isr=(isr&~(0xf6))|32768;const addr=(v&254)>>>1;if((v&0x2000)&&(!(r.get(b)&1)||![0x1d,0x53,0x50,0x68].includes(addr))){isr|=16;s.left=0;if(s.auto){isr=(isr&~32768)|32;s.active=false;}}else {if(!s.read&&s.preloaded&&s.left){s.left--;s.preloaded=false;isr|=1;}if(s.left)isr|=s.read?4:2;else finish();}}v&=~0x6000;}
  if(o===28){isr&=~(v&0x3f38);v=0;}
- if(o===40&&s.active&&!s.read&&s.left){if(--s.left===0)finish();}
- if(o===24)v=isr;
+ if(o===40){if(s.active&&!s.read&&s.left){if(--s.left===0)finish();}else if(!s.active){s.preloaded=true;isr&=~1;}}
+ if(o===24){if(value&1){s.preloaded=false;isr|=1;}v=isr;}
  r.set(a,v>>>0);
  }else if(o===36&&s.active&&s.read&&s.left){v=0;if(--s.left===0)finish();}
  r.set(b+24,isr>>>0);return ((v>>>shift)&mask)>>>0;}

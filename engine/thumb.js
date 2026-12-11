@@ -1,4 +1,4 @@
-import {MMIO} from './mmio.js?v=0.2.7';
+import {MMIO} from './mmio.js?v=0.2.7-r1';
 export class ThumbCPU{
  constructor(image){this.image=image;this.mmio=new MMIO();this.reset()}
  reset(){this.r=new Uint32Array(16);this.r[13]=this.image.sp;this.r[14]=0xffffffff;this.r[15]=this.image.pc;this.n=this.z=this.c=this.v=0;this.steps=0;this.primask=0;this.active=false;this.irqCount=0;this.image.ram.fill(0);this.mmio.reset()}
