@@ -1,4 +1,4 @@
-import {ThumbCPU} from './thumb.js?v=0.2.5-r3';
+import {ThumbCPU} from './thumb.js?v=0.2.6';
 export function loadElf(buffer){
  const d=new DataView(buffer), bytes=new Uint8Array(buffer), F=0x08000000,R=0x20000000;
  const fail=m=>{throw new Error(m)}, u16=o=>d.getUint16(o,true),u32=o=>d.getUint32(o,true);

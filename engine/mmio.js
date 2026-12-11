@@ -7,8 +7,9 @@ export class MMIO {
  for(const off of [0,4,8,12,16,20,24,32,36,40,44,52,56,60,64])add(0x40000000+off,off===44?0xffffffff:0);
  for(const base of [0x40013000,0x40003800])for(const off of [0,4,8,12,16,20,24,28,32])add(base+off,off===8?2:0);
  for(const base of [0x40005400,0x40005800])for(const off of [0,4,8,12,16,20,24,28,32,36,40])add(base+off);
- // SYSCFG external interrupt routing and EXTI registers
- for(const off of [0,4,8,12,16,20,24,32,36,40,44])add(0x40010800+off);
+ // STM32L0: SYSCFG at 0x40010000; TIM21 and TIM22 on APB2.
+ for(const off of [0,4,8,12,16,20,24,28])add(0x40010000+off);
+ for(const base of [0x40010800,0x40011400])for(const off of [0,4,8,12,16,20,24,32,36,40,44,52,56,80])add(base+off,off===44?0xffff:0);
  for(const off of [0,4,8,12,16,20])add(0x40010400+off);
  for(const base of [0x50000000,0x50000400,0x50000800,0x50001c00])for(const off of [0,4,8,12,16,20,24,28,32,36,40])add(base+off,off===0?0xffffffff:0);
  }
@@ -17,8 +18,8 @@ export class MMIO {
  if([0xe000e100,0xe000e180,0xe000e200,0xe000e280].includes(base)){let target=(base&~0x80)>>>0,oldBits=this.reg.get(target),bits=(value&mask)<<shift;v=(base&0x80)?oldBits&~bits:oldBits|bits;this.reg.set(target,v>>>0);this.reg.set(target+0x80,v>>>0);}
  if(base===0x40010414)v=old&~((value&mask)<<shift);
  if(base===0x40010410){let bits=((value&mask)<<shift)>>>0;this.reg.set(0x40010414,(this.reg.get(0x40010414)|bits)>>>0);v=old|bits;}
- if(base===0x40000014){if(v&1){this.reg.set(0x40000024,0);this.reg.set(0x40000010,this.reg.get(0x40000010)|1);}v=0;}
- if(base===0x40000010)v=old&v;
+ if([0x40000014,0x40010814,0x40011414].includes(base)){let t=base-20;if(v&1){this.reg.set(t+36,0);this.reg.set(t+16,this.reg.get(t+16)|1);}v=0;}
+ if([0x40000010,0x40010810,0x40011410].includes(base))v=old&v;
  if(base===0xe000e010)v=(old&0x10000)|(v&7);
  if(base===0xe000e014)v&=0xffffff;
  if(base===0xe000e018){v=0;this.reg.set(0xe000e010,this.reg.get(0xe000e010)&~0x10000);}
