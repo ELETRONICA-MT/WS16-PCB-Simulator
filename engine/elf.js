@@ -1,4 +1,4 @@
-import {ThumbCPU} from './thumb.js?v=0.2.3';
+import {ThumbCPU} from './thumb.js?v=0.2.4';
 export function loadElf(buffer){
  const d=new DataView(buffer), bytes=new Uint8Array(buffer), F=0x08000000,R=0x20000000;
  const fail=m=>{throw new Error(m)}, u16=o=>d.getUint16(o,true),u32=o=>d.getUint32(o,true);
@@ -27,6 +27,6 @@ $('elfRegion').onchange=dump;$('elfOffset').oninput=dump;$('elfReset').onclick=(
 
 let cpu=null,timer=null,status='Aguardando ELF';
 function stop(){if(timer!==null)clearInterval(timer);timer=null}
-function render(){$('mmioTrace').textContent=cpu?'Acessos MMIO: '+cpu.mmio.count+'\n'+cpu.mmio.trace.join('\n'):'Nenhum acesso';for(const id of ['cpuRun','cpuStep','cpuPause','cpuReset'])$(id).disabled=!cpu;$('cpuRegs').textContent=cpu?Array.from(cpu.r,(v,i)=>'R'+i.toString().padStart(2,' ')+' '+hex(v)).join('\n')+'\nN '+cpu.n+' Z '+cpu.z+' C '+cpu.c+' V '+cpu.v+' T 1\nInstruções: '+cpu.steps+'\n'+status:'Nenhum firmware';}
+function render(){$('tickInfo').textContent=cpu?'CTRL '+hex(cpu.mmio.reg.get(0xe000e010))+' | LOAD '+cpu.mmio.reg.get(0xe000e014)+' | VAL '+cpu.mmio.reg.get(0xe000e018)+'\nEventos: '+cpu.mmio.wraps+' | IRQ: '+cpu.irqCount+' | Pending: '+Number(cpu.mmio.pending)+' | PRIMASK: '+cpu.primask:'Nenhum firmware';$('mmioTrace').textContent=cpu?'Acessos MMIO: '+cpu.mmio.count+'\n'+cpu.mmio.trace.join('\n'):'Nenhum acesso';for(const id of ['cpuRun','cpuStep','cpuPause','cpuReset'])$(id).disabled=!cpu;$('cpuRegs').textContent=cpu?Array.from(cpu.r,(v,i)=>'R'+i.toString().padStart(2,' ')+' '+hex(v)).join('\n')+'\nN '+cpu.n+' Z '+cpu.z+' C '+cpu.c+' V '+cpu.v+' T 1\nInstruções: '+cpu.steps+'\n'+status:'Nenhum firmware';}
 function execute(n){if(!cpu)return;try{for(let i=0;i<n;i++){let p=cpu.r[15],h=cpu.step();status=hex(p)+' · opcode '+h.toString(16).padStart(4,'0');}}catch(e){stop();status='PARADA '+hex(cpu.r[15])+' · '+e.message;}render();dump()}
 $('cpuStep').onclick=()=>{stop();execute(1)};$('cpuRun').onclick=()=>{if(cpu&&timer===null){timer=setInterval(()=>execute(100),30)}};$('cpuPause').onclick=()=>{stop();render()};$('cpuReset').onclick=()=>{stop();if(cpu){cpu.reset();status='Reset';render();dump()}};render();
