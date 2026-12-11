@@ -2,11 +2,18 @@
 export class MMIO {
  constructor(){this.reset()}
  reset(){this.reg=new Map();this.trace=[];this.count=0;this.pending=false;this.wraps=0;const add=(a,v=0)=>this.reg.set(a,v>>>0);
- for(const a of [0xe000e010,0xe000e014,0xe000e018,0xe000e01c,0xe000ed20])add(a);add(0x40022000);add(0x40021000,0x300);add(0x40021004);add(0x4002100c);add(0x40021010);add(0x40021014);add(0x40021018);add(0x4002101c);add(0x40021020);add(0x40021024);add(0x40021028);add(0x4002102c);add(0x40021030);add(0x40021034);add(0x40021038);add(0x4002103c);add(0x40021040);add(0x40021050);add(0x40007000);add(0x40007004,0x10);
+ for(const a of [0xe000e010,0xe000e014,0xe000e018,0xe000e01c,0xe000ed20])add(a);add(0x40022000);add(0x40021000,0x300);add(0x40021004);add(0x4002100c);add(0x40021010);add(0x40021014);add(0x40021018);add(0x4002101c);add(0x40021020);add(0x40021024);add(0x40021028);add(0x4002102c);add(0x40021030);add(0x40021034);add(0x40021038);add(0x4002103c);add(0x40021040);add(0x40021048);add(0x4002104c);add(0x40021050);add(0x40021054);add(0x40007000);add(0x40007004,0x10);
+ for(const a of [0xe000e100,0xe000e180,0xe000e200,0xe000e280,...Array.from({length:8},(_,i)=>0xe000e400+4*i)])add(a);
+ for(const off of [0,4,8,12,16,20,24,32,36,40,44,52,56,60,64])add(0x40000000+off,off===44?0xffffffff:0);
+ for(const base of [0x40013000,0x40003800])for(const off of [0,4,8,12,16,20,24,28,32])add(base+off,off===8?2:0);
+ for(const base of [0x40005400,0x40005800])for(const off of [0,4,8,12,16,20,24,28,32,36,40])add(base+off);
  for(const base of [0x50000000,0x50000400,0x50000800,0x50001c00])for(const off of [0,4,8,12,16,20,24,28,32,36,40])add(base+off,off===0?0xffffffff:0);
  }
  access(a,w,write,value){const base=(a&~3)>>>0,shift=(a&3)*8;if(!this.reg.has(base)||![1,2,4].includes(w)||(a&3)+w>4||a%w)throw Error('MMIO não implementado: 0x'+a.toString(16));let old=this.reg.get(base),mask=w===4?0xffffffff:(2**(w*8)-1),v=old;
  if(write){v=((old&~(mask<<shift))|((value&mask)<<shift))>>>0;
+ if([0xe000e100,0xe000e180,0xe000e200,0xe000e280].includes(base)){let target=(base&~0x80)>>>0,oldBits=this.reg.get(target),bits=(value&mask)<<shift;v=(base&0x80)?oldBits&~bits:oldBits|bits;this.reg.set(target,v>>>0);this.reg.set(target+0x80,v>>>0);}
+ if(base===0x40000014){if(v&1){this.reg.set(0x40000024,0);this.reg.set(0x40000010,this.reg.get(0x40000010)|1);}v=0;}
+ if(base===0x40000010)v=old&v;
  if(base===0xe000e010)v=(old&0x10000)|(v&7);
  if(base===0xe000e014)v&=0xffffff;
  if(base===0xe000e018){v=0;this.reg.set(0xe000e010,this.reg.get(0xe000e010)&~0x10000);}
