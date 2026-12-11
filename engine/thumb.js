@@ -26,6 +26,8 @@ export class ThumbCPU{
  else if((h&0xf000)===0xd000&&((h>>8)&15)<14){let cond=[this.z,!this.z,this.c,!this.c,this.n,!this.n,this.v,!this.v,this.c&&!this.z,!this.c||this.z,this.n===this.v,this.n!==this.v,!this.z&&this.n===this.v,this.z||this.n!==this.v][(h>>8)&15];if(cond)next=p+4+2*sign(h&255,8)}
  else if((h&0xf800)===0xe000)next=p+4+2*sign(h&2047,11);
  else if((h&0xf800)===0xf000){let q=load(p+2,2);if((q&0xd000)!==0xd000)throw Error('Thumb32 não suportado');let S=(h>>10)&1,I1=1^((q>>13)&1)^S,I2=1^((q>>11)&1)^S;next=p+4+sign((S<<24)|(I1<<23)|(I2<<22)|((h&1023)<<12)|((q&2047)<<1),25);r[14]=(p+4)|1}
+ else if((h&0xff00)===0xb200){let a=r[s],o=(h>>6)&3;r[d]=o===0?sign(a&65535,16):o===1?sign(a&255,8):o===2?a&65535:a&255;}
+ else if((h&0xff00)===0xba00){let a=r[s],o=(h>>6)&3;if(o===0)r[d]=(a>>>24)|((a>>>8)&0xff00)|((a&0xff00)<<8)|(a<<24);else if(o===1)r[d]=((a&0xff00ff00)>>>8)|((a&0x00ff00ff)<<8);else if(o===3)r[d]=sign(((a&255)<<8)|((a>>>8)&255),16);else throw Error('Opcode reservado: 0x'+h.toString(16));}
  else if(h===0xb662)this.primask=0;
  else if(h===0xb672)this.primask=1;
  else if(h!==0xbf00&&h!==0x46c0)throw Error('Opcode não suportado: 0x'+h.toString(16));
