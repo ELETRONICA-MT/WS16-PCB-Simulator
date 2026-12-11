@@ -1,7 +1,7 @@
 // Initial functional register models; unknown registers trap.
 export class MMIO {
  constructor(){this.reset()}
- reset(){this.reg=new Map();this.inputs=new Map();this.trace=[];this.count=0;this.pending=false;this.wraps=0;this.i2c=new Map();const add=(a,v=0)=>this.reg.set(a,v>>>0);
+ reset(){this.reg=new Map();this.inputs=new Map();this.displayEvents=[];this.spiBytes=0;this.latches=0;this.trace=[];this.count=0;this.pending=false;this.wraps=0;this.i2c=new Map();const add=(a,v=0)=>this.reg.set(a,v>>>0);
  for(const a of [0xe000e010,0xe000e014,0xe000e018,0xe000e01c,0xe000ed20])add(a);add(0x40022000);add(0x40021000,0x300);add(0x40021004);add(0x4002100c);add(0x40021010);add(0x40021014);add(0x40021018);add(0x4002101c);add(0x40021020);add(0x40021024);add(0x40021028);add(0x4002102c);add(0x40021030);add(0x40021034);add(0x40021038);add(0x4002103c);add(0x40021040);add(0x40021048);add(0x4002104c);add(0x40021050);add(0x40021054);add(0x40007000);add(0x40007004,0x10);
  for(const a of [0xe000e100,0xe000e180,0xe000e200,0xe000e280,...Array.from({length:8},(_,i)=>0xe000e400+4*i)])add(a);
  for(const off of [0,4,8,12,16,20,24,32,36,40,44,52,56,60,64])add(0x40000000+off,off===44?0xffffffff:0);
@@ -33,7 +33,8 @@ export class MMIO {
  for(const [on,ready] of [[0,2],[8,9],[16,17],[24,25]])v=(v&~(1<<ready))|((v&(1<<on))?1<<ready:0);}
  if(base===0x4002100c)v=(v&~12)|((v&3)<<2);
  if(base===0x40007004)return old;
- if(base>=0x50000000&&base<0x50002000){const off=base&1023,g=base-off;if(off===16)return old;if(off===24||off===40){let odr=this.reg.get(g+20),set=off===24?v&65535:0,clr=off===24?v>>>16:v&65535;this.reg.set(g+20,((odr&~clr)|set)&65535);v=0;}if(off===20)v&=65535;}
+ if(base>=0x50000000&&base<0x50002000){const off=base&1023,g=base-off;if(off===16)return old;if(off===24||off===40){let odr=this.reg.get(g+20),set=off===24?v&65535:0,clr=off===24?v>>>16:v&65535;let next=((odr&~clr)|set)&65535;this.reg.set(g+20,next);if(g===0x50000000&&!(odr&512)&&(next&512)){this.displayEvents.push({latch:true});this.latches++;}v=0;}if(off===20){v&=65535;if(g===0x50000000&&!(old&512)&&(v&512)){this.displayEvents.push({latch:true});this.latches++;}}}
+ if(base===0x4001300c&&(this.reg.get(0x40013000)&64)){const cr=this.reg.get(0x40013000),n=w===1?8:((cr&2048)?16:8);let bits=[];for(let i=0;i<n;i++)bits.push((value>>((cr&128)?i:n-1-i))&1);this.displayEvents.push({bits});this.spiBytes+=n/8;}
  this.reg.set(base,v>>>0);}
  if(!write&&base>=0x50000000&&base<0x50002000&&(base&1023)===16)v=this.gpioInput(base-16);
  if(!write&&base===0xe000e010)this.reg.set(base,v&~0x10000);
