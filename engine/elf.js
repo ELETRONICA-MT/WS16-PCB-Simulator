@@ -1,0 +1,25 @@
+export function loadElf(buffer){
+ const d=new DataView(buffer), bytes=new Uint8Array(buffer), F=0x08000000,R=0x20000000;
+ const fail=m=>{throw new Error(m)}, u16=o=>d.getUint16(o,true),u32=o=>d.getUint32(o,true);
+ if(d.byteLength<52||u32(0)!==0x464c457f||bytes[4]!==1||bytes[5]!==1||bytes[6]!==1||u16(16)!==2||u16(18)!==40||u32(20)!==1)fail('Esperado ELF32 ARM executável little-endian');
+ const off=u32(28),size=u16(42),n=u16(44);
+ if(size<32||!n||off+size*n>d.byteLength)fail('Tabela de segmentos inválida');
+ const flash=new Uint8Array(65536).fill(255),ram=new Uint8Array(8192),segments=[];let used=0,reserved=0,flashBytes=0;
+ const fits=(a,l,b,s)=>a>=b&&a+l<=b+s;
+ for(let i=0;i<n;i++){const p=off+i*size;if(u32(p)!==1)continue;const o=u32(p+4),v=u32(p+8),a=u32(p+12),f=u32(p+16),m=u32(p+20);
+ if(f>m||o+f>d.byteLength)fail('Segmento truncado');
+ if(fits(v,m,F,flash.length)){if(a!==v)fail('Endereço Flash incompatível');}
+ else if(fits(v,m,R,ram.length)){reserved=Math.max(reserved,v-R+m);}
+ else fail('Segmento fora da memória STM32L052');
+ if(f){if(!fits(a,f,F,flash.length))fail('Imagem de carga fora da Flash');flash.set(bytes.subarray(o,o+f),a-F);used=Math.max(used,a-F+f);flashBytes+=f;}
+ segments.push({v,a,f,m});}
+ if(!segments.length||used<8)fail('Imagem Flash ausente');
+ const dv=new DataView(flash.buffer),sp=dv.getUint32(0,true),reset=dv.getUint32(4,true),pc=reset&0xfffffffe;
+ if(sp<R||sp>R+ram.length||sp%4||!(reset&1)||!fits(pc,2,F,used))fail('Vetores de reset incompatíveis');
+ return {flash,ram,used,reserved,flashBytes,segments,sp,pc,reset,entry:u32(24),xpsr:0x01000000};
+}
+
+const $=id=>document.getElementById(id),hex=n=>'0x'+(n>>>0).toString(16).toUpperCase().padStart(8,'0');let image=null;
+$('elfFile').onchange=async e=>{image=null;$('elfReset').disabled=true;$('elfDump').textContent='';const f=e.target.files[0];if(!f){$('elfInfo').textContent='Nenhum firmware';return;}try{if(f.size>32*1024*1024)throw Error('Limite de 32 MiB');image=loadElf(await f.arrayBuffer());$('elfInfo').textContent=f.name+' · '+f.size+' bytes\nELF32 ARM little-endian\nFlash: '+image.used+' / 65536 bytes (extensão da imagem)\nSRAM reservada: '+image.reserved+' / 8192 bytes\nEntry: '+hex(image.entry)+'\nSP: '+hex(image.sp)+' | PC: '+hex(image.pc)+' | xPSR: '+hex(image.xpsr)+'\n'+image.segments.map(s=>'LOAD VMA '+hex(s.v)+' LMA '+hex(s.a)+' FILE '+s.f+' MEM '+s.m).join('\n')+'\nCPU ainda não executa instruções.';$('elfReset').disabled=false;dump();}catch(err){$('elfInfo').textContent='Erro: '+err.message;}};
+function dump(){if(!image)return;const ram=$('elfRegion').value==='ram',a=ram?image.ram:image.flash,base=ram?0x20000000:0x08000000;const o=Number($('elfOffset').value);if(!Number.isInteger(o)||o<0||o>=a.length){$('elfDump').textContent='Offset inválido';return;}$('elfDump').textContent=Array.from({length:Math.min(16,Math.ceil((a.length-o)/16))},(_,i)=>hex(base+o+i*16)+'  '+Array.from(a.slice(o+i*16,o+i*16+16),v=>v.toString(16).padStart(2,'0')).join(' ')).join('\n');}
+$('elfRegion').onchange=dump;$('elfOffset').oninput=dump;$('elfReset').onclick=()=>{if(image){image.ram.fill(0);dump();}};
