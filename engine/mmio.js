@@ -13,6 +13,7 @@ export class MMIO {
  for(const off of [0,4,8,12,16,20])add(0x40010400+off);
  for(const base of [0x50000000,0x50000400,0x50000800,0x50001c00])for(const off of [0,4,8,12,16,20,24,28,32,36,40])add(base+off,off===0?0xffffffff:0);
  }
+ encoderEdge(b,old,next){const r=this.reg,mode=r.get(b+8)&7;if(!(r.get(b)&1)||![1,2,3].includes(mode))return;const seq=[0,2,3,1],d=(seq.indexOf(next)-seq.indexOf(old)+4)%4;if(d!==1&&d!==3)return;const changed=old^next;if(mode===1&&changed!==2||mode===2&&changed!==1)return;const arr=r.get(b+44)&65535,cnt=r.get(b+36)&65535,dir=d===1?1:-1;let n=dir>0?(cnt>=arr?0:cnt+1):(cnt===0?arr:cnt-1);r.set(b+36,n);r.set(b,(r.get(b)&~16)|(dir<0?16:0));if(dir>0&&cnt>=arr||dir<0&&cnt===0)r.set(b+16,r.get(b+16)|1);}
  setInput(port,pin,level){const b=port==='A'?0x50000000:port==='B'?0x50000400:0;if(!b||!Number.isInteger(pin)||pin<0||pin>15)throw Error('GPIO inválido');let v=this.inputs.get(b)||0;this.inputs.set(b,level?v|(1<<pin):v&~(1<<pin));}
  gpioInput(b){let v=this.inputs.get(b)||0,mode=this.reg.get(b),odr=this.reg.get(b+20);for(let i=0;i<16;i++)if(((mode>>>(2*i))&3)===1)v=(v&~(1<<i))|(odr&(1<<i));return v&65535;}
  access(a,w,write,value){const base=(a&~3)>>>0,shift=(a&3)*8;if(!this.reg.has(base)||![1,2,4].includes(w)||(a&3)+w>4||a%w)throw Error('MMIO não implementado: 0x'+a.toString(16));let old=this.reg.get(base),mask=w===4?0xffffffff:(2**(w*8)-1),v=old;

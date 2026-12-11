@@ -1,4 +1,4 @@
-import {ThumbCPU} from './thumb.js?v=0.2.8';
+import {ThumbCPU} from './thumb.js?v=0.2.9';
 export function loadElf(buffer){
  const d=new DataView(buffer), bytes=new Uint8Array(buffer), F=0x08000000,R=0x20000000;
  const fail=m=>{throw new Error(m)}, u16=o=>d.getUint16(o,true),u32=o=>d.getUint32(o,true);
@@ -26,9 +26,10 @@ function dump(){if(!image)return;const ram=$('elfRegion').value==='ram',a=ram?im
 $('elfRegion').onchange=dump;$('elfOffset').oninput=dump;$('elfReset').onclick=()=>{if(image){stop();cpu.reset();render();dump();}};
 
 let cpu=null,timer=null,status='Aguardando ELF',buttons=[false,false];
+window.addEventListener('phi-rotation',e=>{if(!cpu||!e.detail.connected)return;const {index,direction}=e.detail,b=index===0?0x40010800:0x40011400,port=index===0?'A':'B',pins=index===0?[2,3]:[4,5],seq=[0,2,3,1];let phase=0;for(let j=0;j<4;j++){let old=seq[phase];phase=(phase+direction+4)%4;let next=seq[phase];cpu.mmio.setInput(port,pins[0],next&2);cpu.mmio.setInput(port,pins[1],next&1);cpu.mmio.encoderEdge(b,old,next);}render();});
 function syncInputs(){if(cpu){cpu.mmio.setInput('A',4,buttons[0]);cpu.mmio.setInput('B',3,buttons[1]);}}
 window.addEventListener('phi-inputs',e=>{buttons=e.detail.buttons;syncInputs();render();});
 function stop(){if(timer!==null)clearInterval(timer);timer=null}
-function render(){syncInputs();$('tickInfo').textContent=cpu?'CTRL '+hex(cpu.mmio.reg.get(0xe000e010))+' | LOAD '+cpu.mmio.reg.get(0xe000e014)+' | VAL '+cpu.mmio.reg.get(0xe000e018)+'\nEventos: '+cpu.mmio.wraps+' | IRQ: '+cpu.irqCount+' | Pending: '+Number(cpu.mmio.pending)+' | PRIMASK: '+cpu.primask:'Nenhum firmware';$('mmioTrace').textContent=cpu?'Acessos MMIO: '+cpu.mmio.count+'\nPA4: '+Number(buttons[0])+' | PB3: '+Number(buttons[1])+'\n'+cpu.mmio.trace.join('\n'):'Nenhum acesso';for(const id of ['cpuRun','cpuStep','cpuPause','cpuReset'])$(id).disabled=!cpu;$('cpuRegs').textContent=cpu?Array.from(cpu.r,(v,i)=>'R'+i.toString().padStart(2,' ')+' '+hex(v)).join('\n')+'\nN '+cpu.n+' Z '+cpu.z+' C '+cpu.c+' V '+cpu.v+' T 1\nInstruções: '+cpu.steps+'\n'+status:'Nenhum firmware';}
+function render(){syncInputs();$('tickInfo').textContent=cpu?'CTRL '+hex(cpu.mmio.reg.get(0xe000e010))+' | LOAD '+cpu.mmio.reg.get(0xe000e014)+' | VAL '+cpu.mmio.reg.get(0xe000e018)+'\nEventos: '+cpu.mmio.wraps+' | IRQ: '+cpu.irqCount+' | Pending: '+Number(cpu.mmio.pending)+' | PRIMASK: '+cpu.primask:'Nenhum firmware';$('mmioTrace').textContent=cpu?'Acessos MMIO: '+cpu.mmio.count+'\nTIM21 CNT: '+cpu.mmio.reg.get(0x40010824)+' | TIM22 CNT: '+cpu.mmio.reg.get(0x40011424)+'\nPA4: '+Number(buttons[0])+' | PB3: '+Number(buttons[1])+'\n'+cpu.mmio.trace.join('\n'):'Nenhum acesso';for(const id of ['cpuRun','cpuStep','cpuPause','cpuReset'])$(id).disabled=!cpu;$('cpuRegs').textContent=cpu?Array.from(cpu.r,(v,i)=>'R'+i.toString().padStart(2,' ')+' '+hex(v)).join('\n')+'\nN '+cpu.n+' Z '+cpu.z+' C '+cpu.c+' V '+cpu.v+' T 1\nInstruções: '+cpu.steps+'\n'+status:'Nenhum firmware';}
 function execute(n){if(!cpu)return;try{for(let i=0;i<n;i++){let p=cpu.r[15],h=cpu.step();status=hex(p)+' · opcode '+h.toString(16).padStart(4,'0');}}catch(e){stop();status='PARADA '+hex(cpu.r[15])+' · '+e.message;}render();dump()}
 $('cpuStep').onclick=()=>{stop();execute(1)};$('cpuRun').onclick=()=>{if(cpu&&timer===null){timer=setInterval(()=>execute(100),30)}};$('cpuPause').onclick=()=>{stop();render()};$('cpuReset').onclick=()=>{stop();if(cpu){cpu.reset();status='Reset';render();dump()}};render();
