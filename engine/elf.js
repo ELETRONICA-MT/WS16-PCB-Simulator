@@ -1,3 +1,4 @@
+import {ThumbCPU} from './thumb.js?v=0.2.2';
 export function loadElf(buffer){
  const d=new DataView(buffer), bytes=new Uint8Array(buffer), F=0x08000000,R=0x20000000;
  const fail=m=>{throw new Error(m)}, u16=o=>d.getUint16(o,true),u32=o=>d.getUint32(o,true);
@@ -20,6 +21,12 @@ export function loadElf(buffer){
 }
 
 const $=id=>document.getElementById(id),hex=n=>'0x'+(n>>>0).toString(16).toUpperCase().padStart(8,'0');let image=null;
-$('elfFile').onchange=async e=>{image=null;$('elfReset').disabled=true;$('elfDump').textContent='';const f=e.target.files[0];if(!f){$('elfInfo').textContent='Nenhum firmware';return;}try{if(f.size>32*1024*1024)throw Error('Limite de 32 MiB');image=loadElf(await f.arrayBuffer());$('elfInfo').textContent=f.name+' · '+f.size+' bytes\nELF32 ARM little-endian\nFlash: '+image.used+' / 65536 bytes (extensão da imagem)\nSRAM reservada: '+image.reserved+' / 8192 bytes\nEntry: '+hex(image.entry)+'\nSP: '+hex(image.sp)+' | PC: '+hex(image.pc)+' | xPSR: '+hex(image.xpsr)+'\n'+image.segments.map(s=>'LOAD VMA '+hex(s.v)+' LMA '+hex(s.a)+' FILE '+s.f+' MEM '+s.m).join('\n')+'\nCPU ainda não executa instruções.';$('elfReset').disabled=false;dump();}catch(err){$('elfInfo').textContent='Erro: '+err.message;}};
+$('elfFile').onchange=async e=>{stop();cpu=null;render();image=null;$('elfReset').disabled=true;$('elfDump').textContent='';const f=e.target.files[0];if(!f){$('elfInfo').textContent='Nenhum firmware';return;}try{if(f.size>32*1024*1024)throw Error('Limite de 32 MiB');image=loadElf(await f.arrayBuffer());cpu=new ThumbCPU(image);render();$('elfInfo').textContent=f.name+' · '+f.size+' bytes\nELF32 ARM little-endian\nFlash: '+image.used+' / 65536 bytes (extensão da imagem)\nSRAM reservada: '+image.reserved+' / 8192 bytes\nEntry: '+hex(image.entry)+'\nSP: '+hex(image.sp)+' | PC: '+hex(image.pc)+' | xPSR: '+hex(image.xpsr)+'\n'+image.segments.map(s=>'LOAD VMA '+hex(s.v)+' LMA '+hex(s.a)+' FILE '+s.f+' MEM '+s.m).join('\n')+'\nCPU Thumb experimental disponível.';$('elfReset').disabled=false;dump();}catch(err){$('elfInfo').textContent='Erro: '+err.message;}};
 function dump(){if(!image)return;const ram=$('elfRegion').value==='ram',a=ram?image.ram:image.flash,base=ram?0x20000000:0x08000000;const o=Number($('elfOffset').value);if(!Number.isInteger(o)||o<0||o>=a.length){$('elfDump').textContent='Offset inválido';return;}$('elfDump').textContent=Array.from({length:Math.min(16,Math.ceil((a.length-o)/16))},(_,i)=>hex(base+o+i*16)+'  '+Array.from(a.slice(o+i*16,o+i*16+16),v=>v.toString(16).padStart(2,'0')).join(' ')).join('\n');}
-$('elfRegion').onchange=dump;$('elfOffset').oninput=dump;$('elfReset').onclick=()=>{if(image){image.ram.fill(0);dump();}};
+$('elfRegion').onchange=dump;$('elfOffset').oninput=dump;$('elfReset').onclick=()=>{if(image){stop();cpu.reset();render();dump();}};
+
+let cpu=null,timer=null,status='Aguardando ELF';
+function stop(){if(timer!==null)clearInterval(timer);timer=null}
+function render(){for(const id of ['cpuRun','cpuStep','cpuPause','cpuReset'])$(id).disabled=!cpu;$('cpuRegs').textContent=cpu?Array.from(cpu.r,(v,i)=>'R'+i.toString().padStart(2,' ')+' '+hex(v)).join('\n')+'\nN '+cpu.n+' Z '+cpu.z+' C '+cpu.c+' V '+cpu.v+' T 1\nInstruções: '+cpu.steps+'\n'+status:'Nenhum firmware';}
+function execute(n){if(!cpu)return;try{for(let i=0;i<n;i++){let p=cpu.r[15],h=cpu.step();status=hex(p)+' · opcode '+h.toString(16).padStart(4,'0');}}catch(e){stop();status='PARADA '+hex(cpu.r[15])+' · '+e.message;}render();dump()}
+$('cpuStep').onclick=()=>{stop();execute(1)};$('cpuRun').onclick=()=>{if(cpu&&timer===null){timer=setInterval(()=>execute(100),30)}};$('cpuPause').onclick=()=>{stop();render()};$('cpuReset').onclick=()=>{stop();if(cpu){cpu.reset();status='Reset';render();dump()}};render();
