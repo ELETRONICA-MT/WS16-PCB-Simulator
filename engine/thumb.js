@@ -1,7 +1,8 @@
+import {MMIO} from './mmio.js?v=0.2.3';
 export class ThumbCPU{
- constructor(image){this.image=image;this.reset()}
- reset(){this.r=new Uint32Array(16);this.r[13]=this.image.sp;this.r[14]=0xffffffff;this.r[15]=this.image.pc;this.n=this.z=this.c=this.v=0;this.steps=0;this.image.ram.fill(0)}
- mem(a,w,write,value){a>>>=0;let m,o;if(a>=0x08000000&&a+w<=0x08010000){m=this.image.flash;o=a-0x08000000;if(write)throw Error('Escrita Flash não suportada')}else if(a>=0x20000000&&a+w<=0x20002000){m=this.image.ram;o=a-0x20000000}else throw Error('Acesso não implementado: 0x'+a.toString(16));let d=new DataView(m.buffer,m.byteOffset,m.byteLength);if(write){if(w===1)d.setUint8(o,value);else if(w===2)d.setUint16(o,value,true);else d.setUint32(o,value,true)}else return w===1?d.getUint8(o):w===2?d.getUint16(o,true):d.getUint32(o,true)}
+ constructor(image){this.image=image;this.mmio=new MMIO();this.reset()}
+ reset(){this.r=new Uint32Array(16);this.r[13]=this.image.sp;this.r[14]=0xffffffff;this.r[15]=this.image.pc;this.n=this.z=this.c=this.v=0;this.steps=0;this.image.ram.fill(0);this.mmio.reset()}
+ mem(a,w,write,value){a>>>=0;let m,o;if(a>=0x08000000&&a+w<=0x08010000){m=this.image.flash;o=a-0x08000000;if(write)throw Error('Escrita Flash não suportada')}else if(a>=0x20000000&&a+w<=0x20002000){m=this.image.ram;o=a-0x20000000}else return this.mmio.access(a,w,write,value);let d=new DataView(m.buffer,m.byteOffset,m.byteLength);if(write){if(w===1)d.setUint8(o,value);else if(w===2)d.setUint16(o,value,true);else d.setUint32(o,value,true)}else return w===1?d.getUint8(o):w===2?d.getUint16(o,true):d.getUint32(o,true)}
  nz(x){x>>>=0;this.n=x>>>31;this.z=+(x===0);return x}
  add(a,b,c=0){let s=a+b+c,x=s>>>0;this.c=+(s>0xffffffff);this.v=+((~(a^b)&(a^x)&0x80000000)!==0);return this.nz(x)}
  sub(a,b){return this.add(a,(~b)>>>0,1)}
